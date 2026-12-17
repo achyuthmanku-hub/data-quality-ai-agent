@@ -1,3 +1,5 @@
 # Only dependency. Deterministic mode needs no API keys.
 # Optional LLM mode uses the standard library (urllib) — no extra package.
-pandas>=2.0
+# Capped below 3: pandas 3 needs Python 3.11+ and its new string dtype
+# changes detection results (sample score 79.8/15 issues on pandas 2.x).
+pandas>=2.0,<3

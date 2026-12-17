@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from dq_agent.loading import prepare_dataframe
 from dq_agent.pipeline import run_pipeline
 from dq_agent.report import grade, render_markdown
 
@@ -60,11 +61,8 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 1
 
-    df = load_table(input_path, args.table)
     # Amount-like columns should be numeric for outlier checks; CSV loads as text.
-    for col in df.columns:
-        if any(t in col.lower() for t in ("amount", "price", "balance", "total")):
-            df[col] = pd.to_numeric(df[col], errors="coerce")
+    df = prepare_dataframe(load_table(input_path, args.table))
 
     reference = None
     if args.reference:

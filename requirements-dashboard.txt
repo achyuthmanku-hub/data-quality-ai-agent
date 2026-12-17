@@ -1,0 +1,6 @@
+# Dashboard only — the CLI stays pandas-only (requirements.txt).
+# Versions are capped so everything still installs on Python 3.9+.
+-r requirements.txt
+fastapi>=0.110,<0.116
+uvicorn>=0.29,<0.35
+python-multipart>=0.0.9

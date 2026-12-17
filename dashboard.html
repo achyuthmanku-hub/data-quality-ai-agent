@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Quality AI Agent — Dashboard</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --text:#e6edf3;
+          --muted:#8b949e; --accent:#2f81f7; --high:#f85149; --medium:#d29922;
+          --low:#3fb950; --critical:#ff7b72; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:30px; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; line-height:1.5; }
+  .panel { background:var(--panel); border:1px solid var(--border);
+           border-radius:12px; padding:20px; margin-bottom:20px; }
+  .row { display:flex; flex-wrap:wrap; gap:14px; align-items:end; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input[type=file] { color:var(--text); max-width:280px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px;
+           padding:10px 18px; font-size:15px; font-weight:600; cursor:pointer; }
+  button.secondary { background:#21262d; border:1px solid var(--border); color:var(--text); }
+  button:disabled { opacity:.55; cursor:wait; }
+  .privacy { color:var(--muted); font-size:13px; margin-top:14px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--border);
+          border-radius:12px; padding:16px; text-align:center; }
+  .card .num { font-size:34px; font-weight:700; }
+  .card .lbl { color:var(--muted); font-size:13px; margin-top:4px; }
+  .scorebar { height:12px; background:#21262d; border-radius:6px; overflow:hidden; margin-top:10px; }
+  .scorebar > div { height:100%; transition:width .5s; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:600; }
+  td.n, th.n { text-align:right; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:20px;
+           font-size:12px; font-weight:700; text-transform:uppercase; }
+  .b-critical,.b-high { background:rgba(248,81,73,.16); color:var(--high); }
+  .b-medium { background:rgba(210,153,34,.16); color:var(--medium); }
+  .b-low { background:rgba(63,185,80,.16); color:var(--low); }
+  details { border-bottom:1px solid var(--border); padding:12px 4px; }
+  summary { cursor:pointer; font-weight:600; }
+  details p { line-height:1.55; margin:10px 0 4px; }
+  details .k { color:var(--muted); font-weight:600; }
+  pre { background:#0d1117; border:1px solid var(--border); border-radius:8px;
+        padding:12px; overflow-x:auto; font-size:13px; line-height:1.45; }
+  h2 { font-size:20px; margin:28px 0 12px; }
+  .err { background:rgba(248,81,73,.14); border:1px solid var(--high);
+         border-radius:10px; padding:14px 16px; display:none; }
+  .hidden { display:none; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Data Quality AI Agent</h1>
+  <p class="sub">Upload a CSV — or try the bundled synthetic banking sample — and the agent
+     profiles it, detects quality issues, explains the business impact, and suggests
+     SQL fixes. It never changes your source data.</p>
+
+  <div class="panel">
+    <div class="row">
+      <div>
+        <label for="file">Dataset CSV</label>
+        <input type="file" id="file" accept=".csv,text/csv">
+      </div>
+      <div>
+        <label for="reference">Reference CSV (optional, for orphan-ID checks)</label>
+        <input type="file" id="reference" accept=".csv,text/csv">
+      </div>
+      <button id="analyze">Analyse upload</button>
+      <button id="sample" class="secondary">Use sample data</button>
+    </div>
+    <p class="privacy">🔒 Files are processed locally on this machine only — nothing is
+       uploaded, stored, or sent anywhere. No API keys required.</p>
+  </div>
+
+  <div class="err" id="error"></div>
+
+  <section id="results" class="hidden">
+    <div class="cards">
+      <div class="card">
+        <div class="num" id="score">–</div>
+        <div class="lbl" id="grade">Quality score / 100</div>
+        <div class="scorebar"><div id="scorefill"></div></div>
+      </div>
+      <div class="card"><div class="num" id="rows">–</div><div class="lbl" id="dataset">Rows</div></div>
+      <div class="card"><div class="num" id="issues">–</div><div class="lbl">Issues found</div></div>
+      <div class="card"><div class="num" style="color:var(--high)" id="sev-high">–</div><div class="lbl">High severity</div></div>
+      <div class="card"><div class="num" style="color:var(--medium)" id="sev-medium">–</div><div class="lbl">Medium severity</div></div>
+      <div class="card"><div class="num" style="color:var(--low)" id="sev-low">–</div><div class="lbl">Low severity</div></div>
+    </div>
+
+    <h2>Issue summary</h2>
+    <div class="panel" style="padding:6px 14px">
+      <table>
+        <thead><tr><th>Severity</th><th>Issue</th><th>Column</th>
+          <th class="n">Rows affected</th><th class="n">% of rows</th></tr></thead>
+        <tbody id="issue-rows"></tbody>
+      </table>
+    </div>
+
+    <h2>Details, impact &amp; suggested fixes</h2>
+    <div class="panel" id="details" style="padding:6px 18px"></div>
+
+    <h2>Safe-fix preview (dry-run — source untouched)</h2>
+    <div class="cards">
+      <div class="card"><div class="num" id="pv-dupes">–</div><div class="lbl">Duplicate rows that would be removed</div></div>
+      <div class="card"><div class="num" id="pv-cats">–</div><div class="lbl">Category values that would be normalised</div></div>
+      <div class="card"><div class="num" id="pv-rows">–</div><div class="lbl">Rows after preview</div></div>
+    </div>
+
+    <p style="margin-top:26px">
+      <button id="download" class="secondary">⬇ Download markdown report</button>
+    </p>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Number(n).toLocaleString("en-US");
+let lastReport = "";
+
+function scoreColor(score) {
+  return score >= 85 ? "var(--low)" : score >= 70 ? "var(--medium)" : "var(--high)";
+}
+
+function render(d) {
+  lastReport = d.markdown_report || "";
+  $("results").classList.remove("hidden");
+  $("score").textContent = d.quality_score.toFixed(1);
+  $("score").style.color = scoreColor(d.quality_score);
+  $("grade").textContent = "Quality score / 100 — " + d.grade.split(" — ")[0];
+  const fill = $("scorefill");
+  fill.style.width = d.quality_score + "%";
+  fill.style.background = scoreColor(d.quality_score);
+  $("rows").textContent = fmt(d.total_rows);
+  $("dataset").textContent = "Rows · " + d.total_columns + " columns · " + d.dataset_name;
+  $("issues").textContent = d.issues_found;
+  for (const sev of ["high", "medium", "low"])
+    $("sev-" + sev).textContent = (d.issues_by_severity[sev] || 0) +
+      (sev === "high" ? (d.issues_by_severity.critical || 0) : 0);
+
+  $("issue-rows").innerHTML = d.issues.length ? d.issues.map(i =>
+    `<tr><td><span class="badge b-${esc(i.severity)}">${esc(i.severity)}</span></td>
+         <td>${esc(i.title)}</td><td><code>${esc(i.column)}</code></td>
+         <td class="n">${fmt(i.affected_rows)}</td>
+         <td class="n">${i.affected_pct.toFixed(1)}%</td></tr>`).join("")
+    : `<tr><td colspan="5">No issues detected 🎉</td></tr>`;
+
+  $("details").innerHTML = d.issues.length ? d.issues.map((i, n) =>
+    `<details${n === 0 ? " open" : ""}>
+       <summary><span class="badge b-${esc(i.severity)}">${esc(i.severity)}</span>
+         &nbsp;${esc(i.title)} — ${fmt(i.affected_rows)} rows (${i.affected_pct.toFixed(1)}%)</summary>
+       <p><span class="k">What:</span> ${esc(i.explanation)}</p>
+       <p><span class="k">Business impact:</span> ${esc(i.business_impact)}</p>
+       ${i.examples.length ? `<p><span class="k">Examples:</span> <code>${esc(i.examples.join(", "))}</code></p>` : ""}
+       <p><span class="k">Suggested SQL</span> (review before running — nothing was changed automatically):</p>
+       <pre>${esc(i.suggested_sql)}</pre>
+       <p><span class="k">Suggested pandas:</span></p>
+       <pre>${esc(i.suggested_pandas)}</pre>
+     </details>`).join("")
+    : "<p>No issues detected.</p>";
+
+  $("pv-dupes").textContent = fmt(d.preview.duplicate_rows_removed || 0);
+  $("pv-cats").textContent = fmt(d.preview.category_values_normalised || 0);
+  $("pv-rows").textContent = fmt(d.preview.rows_after_preview ?? d.total_rows);
+  $("results").scrollIntoView({behavior: "smooth"});
+}
+
+async function run(request) {
+  const err = $("error");
+  err.style.display = "none";
+  for (const b of [$("analyze"), $("sample")]) b.disabled = true;
+  try {
+    const res = await request();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || ("Request failed (" + res.status + ")"));
+    render(data);
+  } catch (e) {
+    err.textContent = "⚠️ " + e.message;
+    err.style.display = "block";
+  } finally {
+    for (const b of [$("analyze"), $("sample")]) b.disabled = false;
+  }
+}
+
+$("sample").addEventListener("click", () => run(() => fetch("/api/sample")));
+
+$("analyze").addEventListener("click", () => {
+  const file = $("file").files[0];
+  if (!file) {
+    const err = $("error");
+    err.textContent = "⚠️ Choose a CSV file first — or click “Use sample data”.";
+    err.style.display = "block";
+    return;
+  }
+  const form = new FormData();
+  form.append("file", file);
+  const ref = $("reference").files[0];
+  if (ref) form.append("reference_file", ref);
+  run(() => fetch("/api/analyze", {method: "POST", body: form}));
+});
+
+$("download").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([lastReport], {type: "text/markdown"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = "data-quality-report.md"; a.click();
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>

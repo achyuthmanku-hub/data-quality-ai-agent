@@ -2,11 +2,35 @@
 
 > **AI agent that finds, explains, and suggests SQL fixes for data quality issues — without touching your source data.**
 >
-> On synthetic banking data (1,759 rows): **15 issues found (8 high severity), quality score 79.8/100**, dry-run preview of safe fixes, 7/7 tests passing. Runs with **no API keys**.
+> On synthetic banking data (1,759 rows): **15 issues found (8 high severity), quality score 79.8/100**, dry-run preview of safe fixes, 10/10 tests passing. Runs with **no API keys**.
 >
 > See the full output: [examples/sample_report.md](examples/sample_report.md)
 
 ![Data Quality AI Agent output — quality score 79.8/100, 15 issues found](docs/output.svg)
+
+## Web dashboard (try it in the browser)
+
+```bash
+pip install -r requirements-dashboard.txt
+python dashboard.py            # then open http://127.0.0.1:8000
+```
+
+Upload a CSV (plus an optional reference CSV for orphan-ID checks), or
+click **Use sample data**, and the dashboard shows the headline quality
+score, issue counts by severity, an issue table, expandable details with
+business impact and suggested SQL/pandas fixes, the safe-fix dry-run
+preview, and a button to download the full markdown report.
+
+Built with FastAPI + one static HTML page (vanilla JS, no build step, no
+CDN) rather than Streamlit: a much lighter install, the stack AI
+Engineer roles ask for, and a JSON API (`/api/sample`, `/api/analyze`)
+that is easy to test. It reuses the exact same `dq_agent` pipeline as
+the CLI — the sample data scores the identical **79.8/100, 15 issues**
+in both. Uploaded files are processed in memory on your machine only;
+nothing is stored or sent anywhere, and no API keys are required.
+Dashboard dependencies live in `requirements-dashboard.txt` so the CLI
+install stays pandas-only; versions are capped to keep Python 3.9+
+supported.
 
 An AI-agent-style workflow that audits a dataset the way a data analyst
 would: it profiles the data, detects quality problems, explains each one
@@ -39,6 +63,8 @@ dq_agent/fixer.py      SQL + pandas remediation, dry-run preview
 dq_agent/report.py     0–100 quality score + markdown report
 dq_agent/pipeline.py   orchestrates the steps
 main.py                CLI (CSV or SQLite input)
+dashboard.py/.html     FastAPI web dashboard (upload CSV or sample data)
+dq_agent/loading.py    shared CSV loading for CLI + dashboard
 generate_sample_data.py synthetic banking data with planted issues
 ```
 
@@ -117,7 +143,8 @@ Actual run result — see `examples/sample_report.md` for the full report:
     merchant category near-duplicates (18 rows)
 - **Safe-fix preview (dry-run):** 25 duplicate rows would be removed,
   79 category values normalised, 1,734 rows after preview — source untouched
-- SQLite input produces the identical result; **7/7 unit tests pass**,
+- SQLite input produces the identical result; **10/10 unit tests pass** (7 pipeline + 3 dashboard; dashboard
+  tests skip if its optional dependencies are not installed),
   including exact planted-count assertions (25 duplicates, 20 orphans)
   and a clean-data frame scoring 100 with zero issues
 
