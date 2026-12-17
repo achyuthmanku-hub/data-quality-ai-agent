@@ -6,6 +6,8 @@
 >
 > See the full output: [examples/sample_report.md](examples/sample_report.md)
 
+![Data Quality AI Agent output — quality score 79.8/100, 15 issues found](docs/output.svg)
+
 An AI-agent-style workflow that audits a dataset the way a data analyst
 would: it profiles the data, detects quality problems, explains each one
 in plain English (what, where, how many rows, business impact), and
