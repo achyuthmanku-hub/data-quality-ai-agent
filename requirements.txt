@@ -1,0 +1,3 @@
+# Only dependency. Deterministic mode needs no API keys.
+# Optional LLM mode uses the standard library (urllib) — no extra package.
+pandas>=2.0
